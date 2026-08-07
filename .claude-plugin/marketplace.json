@@ -1,6 +1,7 @@
 {
   "name": "4ds-marketplace",
   "owner": {
+    "name": "Dan Christian Febra",
     "email": "febra.dc@gmail.com"
   },
   "description": "Self-hosted marketplace for the 4ds plugin.",
