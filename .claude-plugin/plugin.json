@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Turn feature ideas into reviewed specs, then explicitly delegate each task to Claude or yourself — delegation dispatches to the right specialist (coding, research, writing, or analysis). Discernment is Product, Process, and Performance, not just a code review — all through the AI Fluency 4Ds framework (Delegation, Description, Discernment, Diligence). Includes /4ds:brainstorm, /4ds:delegate, /4ds:discern, and /4ds:refine, backed by spec-writer, coder, code-reviewer, process-reviewer, researcher, writer, and analyst subagents.",
   "author": {
+    "name": "Dan Christian Febra",
     "email": "febra.dc@gmail.com"
   },
   "license": "MIT",
