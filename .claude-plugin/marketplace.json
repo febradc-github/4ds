@@ -8,10 +8,10 @@
     {
       "name": "4ds",
       "source": "./",
-      "description": "Turn feature ideas into reviewed specs, then explicitly delegate each task — delegation dispatches to the right specialist (coding, research, writing, analysis) and supports your own review, using the 4Ds framework.",
+      "description": "Turn feature ideas into reviewed specs, then explicitly delegate each task — delegation dispatches to the right specialist (coding, research, writing, analysis) with Product, Process, and Performance Discernment supporting your own review, using the 4Ds framework.",
       "version": "0.1.0",
       "category": "productivity",
-      "keywords": ["spec", "planning", "4ds", "brainstorming", "delegation", "research", "code-review"]
+      "keywords": ["spec", "planning", "4ds", "brainstorming", "delegation", "discernment", "research", "code-review"]
     }
   ]
 }

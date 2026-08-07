@@ -40,37 +40,58 @@ Clarifications gathered: <anything resolved in Step 1, or "none needed">
 Instruction: implement ONLY this task.
 ```
 
-## Step 3 — Update the spec from the report
+## Step 3 — Invoke the process-reviewer agent (always, automatically)
 
-Read the coder's report, along with the worktree path and branch name the
-Agent tool returns (these come back automatically whenever changes were
-made under `isolation: worktree`). Determine an outcome:
+This is not optional and not something to ask the user about — Process
+Discernment runs every time a coding agent finishes, the same way it's
+not optional for `writer`. Use the Agent tool to invoke the
+`4ds:process-reviewer` subagent with:
+
+```
+Specialist report: <the coder agent's full report from Step 2>
+Spec: specs/<spec-name>.md
+Task: <the exact task text/row>
+Branch/worktree: <the branch name and worktree path from Step 2>
+```
+
+Save its returned report to `outputs/<spec-name>-task-<#>-process-review.md`
+(or `outputs/<spec-name>-process-review.md` for a single-task spec) using
+the Write tool — you have that tool available; `process-reviewer` does
+not.
+
+## Step 4 — Update the spec from the reports
+
+Determine an outcome from the coder's report:
 - `completed` with no blockers → new Status: `Completed — pending review`
 - `partially completed` or `blocked` → new Status: `Blocked`
 
 Use the Agent tool to invoke `4ds:spec-writer` with `MODE: cell-update` to
 set that task's Status to the value above, and append one Revision History
-row summarizing the outcome (files changed, blockers if any, and the
-worktree branch name so it's traceable later even after this conversation
-ends).
+row summarizing the outcome (files changed, blockers if any, the worktree
+branch name, and the process-review output path) so all of it is
+traceable later even after this conversation ends.
 
 Never set Status to `Done` from this flow — that judgment belongs to the
 user (typically after they've looked at the diff, possibly via
 `4ds:discern`, and confirmed via `4ds:refine`).
 
-## Step 4 — Report to the user
+## Step 5 — Report to the user
 
 Relay the coder's report in full (files changed, tests, deviations,
-blockers, unrelated issues noticed but not fixed) and mention the spec's
-Task Status was updated. Be explicit that the change lives on its own
-branch in its own worktree, not in the user's current working directory —
-give them the branch name and worktree path, and a plain way to look at
-it, e.g. `git diff <base>...<branch>` from their normal working directory,
-or `cd <worktree-path>` to poke around directly. Point out they (or a
+blockers, unrelated issues noticed but not fixed), then the
+process-reviewer's report (or at least its Summary plus anything notable
+per category) and its saved path, and mention the spec's Task Status was
+updated. Be explicit that the change lives on its own branch in its own
+worktree, not in the user's current working directory — give them the
+branch name and worktree path, and a plain way to look at it, e.g.
+`git diff <base>...<branch>` from their normal working directory, or
+`cd <worktree-path>` to poke around directly. Point out they (or a
 teammate) will need to merge it into their own branch when they're
 satisfied with it — this process never merges on its own.
 
 Suggest `/4ds:discern <spec-name> <branch>` as a natural next step if they
-want a Discernment-supporting pass over the change before deciding it's
-done. This suggestion belongs in whatever skill invoked this process
-(usually `delegate`), as part of its own hand-off to the user.
+want a Product Discernment pass (the code-reviewer agent, checking the
+artifact itself) over the change before deciding it's done — Process
+Discernment just ran automatically above, but Product Discernment is
+still on-demand. This suggestion belongs in whatever skill invoked this
+process (usually `delegate`), as part of its own hand-off to the user.

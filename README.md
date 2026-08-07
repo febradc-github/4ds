@@ -11,8 +11,22 @@ judgment central. Built around Anthropic's
 |---|----------------|-------------------------|
 | **Delegation** | Deciding whether/when/how to hand work to AI | `/4ds:delegate` — a standalone, run-anytime command that assigns a task's Owner and, if it's Claude's, actually acts on it. Nothing happens without this explicit step. |
 | **Description** | Communicating goals clearly | Real back-and-forth brainstorming, not a form to fill out |
-| **Discernment** | Critically evaluating AI output | `/4ds:discern` surfaces findings — it never tells you the code is "fine" |
-| **Diligence** | Taking responsibility for outcomes | You mark things "Done," not Claude; the checklist is yours to work through |
+| **Discernment** | Critically evaluating AI output | Three distinct checks — see below — not just a code review |
+| **Diligence** | Taking responsibility for outcomes | You mark things "Done," not Claude; the checklists are yours to work through |
+
+### Discernment is three things, not one
+
+Anthropic's own framing of Discernment splits it into **Product**
+(is the output good), **Process** (did the AI get there soundly), and
+**Performance** (was the interaction itself effective) — three different
+questions, not one code review. This plugin keeps them as three separate
+mechanisms rather than conflating them into a single "review" step:
+
+| Discernment type | What it asks | How this plugin handles it |
+|---|---|---|
+| **Product** | Is the output itself good — accurate, coherent, relevant? | `code-reviewer` agent, via `/4ds:discern` — on-demand, checklist-driven, code-diff-focused |
+| **Process** | Did the agent get there soundly — grounded, verified, logically consistent? | `process-reviewer` agent — runs automatically, every time, right after `coder` or `writer` finishes |
+| **Performance** | Was Claude's behavior/communication during the interaction actually effective for you? | A direct reflective check-in table at the end of every `/4ds:delegate` run |
 
 ## What this plugin does — and does NOT do
 
@@ -39,6 +53,8 @@ judgment central. Built around Anthropic's
   wholesale is where things go wrong, regardless of who's doing it —
   `/4ds:delegate` flags an oversized task before assigning it and offers
   to split it first, though the final call is still yours.
+- It doesn't treat "code review" as the whole of Discernment. Checking the
+  artifact (Product) is only one of three checks — see above.
 - It never decides something is "safe," "done," or "ready to ship." That
   judgment — Discernment and Diligence — stays yours throughout. Claude's
   job is to hand you concrete things to check, not to check them off for
@@ -126,23 +142,37 @@ claude --plugin-dir ./4ds
    |            directly      |                    |
    +--------------------------+                    |
                 |                                   |
-     output written (repo file,        you implement it yourself,
-     branch, or outputs/<spec>.md),    whenever you're ready
-     spec task Status updated                       |
+        Coding/Writing only:                        |
+   +--------------------------+                     |
+   | process-reviewer agent   |                      |
+   | (Process Discernment,    |                      |
+   | automatic, not optional) |                      |
+   +--------------------------+                      |
+                |                                   |
+     output + process-review                you implement it yourself,
+     written, spec Status updated           whenever you're ready
                 |                                   |
                 +----------------+------------------+
                                  |
                                  v
                     +-----------------------+
-                    | /4ds:discern          |     (code changes only --
-                    | <spec-name> [target]  |      non-code output gets
-                    |                       |      read manually)
-                    | code-reviewer agent   |
-                    | checks the diff       |
-                    | against the 10-item   |
-                    | checklist -- reports  |
-                    | findings, never a     |
-                    | verdict               |
+                    | Performance Discernment|    <-- always, every path,
+                    | check-in (table) --   |         end of every
+                    | your read on how this |         /4ds:delegate run
+                    | interaction went      |
+                    +-----------------------+
+                                 |
+                                 v
+                    +-----------------------+
+                    | /4ds:discern           |   (Product Discernment,
+                    | <spec-name> [target]   |    on-demand, code only --
+                    |                        |    non-code output gets
+                    | code-reviewer agent    |    read manually)
+                    | checks the diff        |
+                    | against the 10-item    |
+                    | checklist -- reports   |
+                    | findings, never a      |
+                    | verdict                |
                     +-----------------------+
                                  |
                                  v
@@ -177,10 +207,10 @@ enough to have natural seams, it proposes breaking it into tasks — but it
 never decides who implements them or what kind of task each one is. The
 result is a spec written to `specs/<spec-name>.md`, with every task (or
 the whole feature, if it wasn't split) set to `Owner: Unassigned` and
-`Type: Unclassified`, plus a Discernment & Diligence checklist for later.
-`<spec-name>` is a short, recognizable kebab-case name you both agree on
-during the conversation (e.g. `api-rate-limiting`) — it's what you'll type
-into every other command below to refer back to this spec.
+`Type: Unclassified`, plus a Product Discernment & Diligence checklist for
+later. `<spec-name>` is a short, recognizable kebab-case name you both
+agree on during the conversation (e.g. `api-rate-limiting`) — it's what
+you'll type into every other command below to refer back to this spec.
 
 ```
 > /4ds:brainstorm add rate limiting to the public API
@@ -217,14 +247,15 @@ kind of task it is and dispatches to the right specialist:
 
 | Type | Specialist | Notes |
 |------|-----------|-------|
-| Coding | `coder` agent | Isolated git worktree/branch |
+| Coding | `coder` agent | Isolated git worktree/branch, then `process-reviewer` runs automatically |
 | Research | `researcher` agent | Cites sources in APA format |
-| Writing | `writer` agent | Isolated git worktree/branch |
+| Writing | `writer` agent | Isolated git worktree/branch, then `process-reviewer` runs automatically |
 | Analysis | `analyst` agent | Read-only investigation of the repo |
 | Other | Claude, directly | No dedicated agent — best judgment |
 
 Reassigning a task that already has partial work prompts a check on
-whether its Status should reset too.
+whether its Status should reset too. Every run — regardless of Owner or
+Type — closes with a Performance Discernment check-in (see below).
 
 ```
 > /4ds:delegate api-rate-limiting 1
@@ -237,19 +268,23 @@ Claude: Got it — that's yours. Any outstanding questions before you get
 Claude: [points to the relevant existing module] ...
 > nope, good to go
 Claude: Sounds good — it's recorded as yours in the spec.
+  [... Performance Discernment check-in table ...]
 ```
 
 ### `/4ds:discern <spec-name> [target]`
 
-Runs the spec's Discernment & Diligence checklist against a code change —
-uncommitted diff, a branch from a Coding or Writing delegation, a task, or
-specific files. Works on code **you** wrote by hand just as well as
-Claude's output — this is meant to support your own review, not just
-police Claude. Reports findings by category with severity/confidence
-labels and file/line references; never a summary verdict. You decide which
-findings count as "addressed" before any checklist boxes get checked off,
-and Claude always asks first. (This checklist is code-diff-focused — for
-Research/Analysis/Other output, review is manual: read the output file.)
+**Product Discernment**, on-demand. Runs the spec's Product Discernment &
+Diligence checklist against a code change — uncommitted diff, a branch
+from a Coding or Writing delegation, a task, or specific files. Works on
+code **you** wrote by hand just as well as Claude's output — this is
+meant to support your own review, not just police Claude. Reports
+findings by category with severity/confidence labels and file/line
+references; never a summary verdict. You decide which findings count as
+"addressed" before any checklist boxes get checked off, and Claude always
+asks first. (This checklist is code-diff-focused — for Research/Analysis/
+Other output, review is manual: read the output file. This is Product
+Discernment only — Process Discernment already ran automatically if the
+task was Coding or Writing; see Agents below.)
 
 ### `/4ds:refine [spec-name]`
 
@@ -260,7 +295,7 @@ task's Status to `Done`; Claude never infers that on its own.
 
 ## Agents
 
-Six subagents back the commands above. Each is general-purpose — none of
+Seven subagents back the commands above. Each is general-purpose — none of
 them are hard-locked to a single calling skill, so Claude can reach for
 any of them mid-conversation whenever they're genuinely useful, not just
 when `/4ds:delegate` is running:
@@ -269,7 +304,8 @@ when `/4ds:delegate` is running:
 |-------|------|-------|
 | `spec-writer` | The only thing that writes/edits `specs/*.md` — single source of truth for spec formatting | Read, Grep, Glob, Write, Edit |
 | `coder` | Implements a well-scoped coding task, isolated worktree | Read, Grep, Glob, Write, Edit, Bash |
-| `code-reviewer` | Reviews a code change against the Discernment & Diligence checklist, read-only | Read, Grep, Glob, Bash (read-only use) |
+| `code-reviewer` | **Product Discernment.** Reviews a code change against the checklist, read-only, on-demand (`/4ds:discern`) | Read, Grep, Glob, Bash (read-only use) |
+| `process-reviewer` | **Process Discernment.** Examines how `coder`/`writer` did their work — grounding, verification, reasoning consistency — read-only, automatic (runs right after `coder`/`writer`, not on-demand) | Read, Grep, Glob, Bash (read-only use) |
 | `researcher` | Gathers information (web + codebase), cites sources in APA format | Read, Grep, Glob, WebSearch, WebFetch |
 | `writer` | Drafts prose deliverables grounded in given context, isolated worktree | Read, Grep, Glob, Write, Edit |
 | `analyst` | Investigates existing repo data/logs/code, read-only | Read, Grep, Glob, Bash (read-only use) |
@@ -277,7 +313,9 @@ when `/4ds:delegate` is running:
 `coder` and `writer` use `isolation: worktree` since they write directly
 to real project files — this means their runs never collide with your own
 uncommitted edits, other concurrent delegations, or a teammate's work on
-the same repo.
+the same repo. `process-reviewer` only ever runs after one of those two —
+`researcher` and `analyst` don't create/modify files in the repo, so there's
+no process to check in the same sense.
 
 ## Where specs and outputs live
 
@@ -290,17 +328,21 @@ the same repo.
   single-task spec) — where Research and Analysis deliverables land, and
   where Writing deliverables land unless the task clearly targets a real
   project file instead (e.g. "update the README").
+- `outputs/<spec-name>-task-<#>-process-review.md` — `process-reviewer`'s
+  report, saved automatically after every Coding or Writing delegation.
 - Coding (and file-targeted Writing) deliverables land as commits on a
   dedicated branch in an isolated worktree, reported back to you with the
   branch name and path.
 
-## The Discernment & Diligence checklist
+## The Product Discernment & Diligence checklist
 
-Every spec gets a fixed set of 10 categories. The first one is the one that
-matters most for Discernment specifically — Anthropic's AI Fluency
-framework defines Discernment as *accurately assessing the usefulness of
-AI outputs and behaviours*, which is a claim about the AI's work, not
-general code quality:
+Every spec gets a fixed set of 10 categories — this is the **Product**
+check specifically (see "Discernment is three things, not one" above);
+Process and Performance are handled separately and don't live in this
+checklist. The first category is the one that matters most for Product
+Discernment specifically — evaluating the accuracy, coherence, and
+relevance of what the AI actually produced, not general code quality
+trivia:
 
 1. **Spec conformance & AI self-report accuracy** — does the diff actually
    match what the spec asked for, and do any claims the coder agent made
@@ -328,13 +370,16 @@ Everything is plain Markdown — fork it:
   `skills/brainstorm/SKILL.md`, `skills/delegate/SKILL.md`,
   `skills/refine/SKILL.md`, and the template in `agents/spec-writer.md`.
 - Change the outputs location or naming: edit `skills/delegate/SKILL.md`
-  Step 8.
-- Add/remove checklist categories: edit the template in
+  Steps 10-11 and `skills/code/SKILL.md` Step 3.
+- Add/remove Product checklist categories: edit the template in
   `agents/spec-writer.md` (the single source of truth for spec formatting)
   and the category list in `agents/code-reviewer.md`.
+- Add/remove Process Discernment categories: edit `agents/process-reviewer.md`.
+- Change the Performance Discernment table's dimensions: edit
+  `skills/delegate/SKILL.md` Step 14.
 - Add/remove Task Types: edit the Type vocabulary and classification
   guidance in `agents/spec-writer.md` and `skills/delegate/SKILL.md` Step
-  6, plus add a matching agent under `agents/` if the new type needs one.
+  8, plus add a matching agent under `agents/` if the new type needs one.
 - Adjust the task-breakdown size heuristic: `skills/brainstorm/SKILL.md`,
   Phase 2.
 
@@ -389,6 +434,26 @@ coding-dispatch process `/4ds:delegate` reads and follows for Coding-type
 tasks, kept separate for clarity rather than inlined into `delegate`
 itself, but not something you'd ever run standalone anymore since it
 assumes delegation already happened.
+
+**Why is Discernment split into three agents/mechanisms instead of one
+"review" step?**
+Because Anthropic's own framework splits it that way, and collapsing it
+into a single code review loses two-thirds of the picture. `code-reviewer`
+checking the diff tells you nothing about whether the agent that produced
+it verified its own work or made unsupported leaps to get there (Process),
+and nothing about whether the interaction itself — Claude's communication,
+question-asking, responsiveness — actually served you well (Performance).
+Keeping them separate means each stays legible and focused instead of one
+agent trying to judge three different things at once.
+
+**Why does `process-reviewer` run automatically but `code-reviewer`
+doesn't?**
+Process Discernment is cheap to always do and easy to lose track of if
+it's optional — it's checking the work that already just happened, using
+what's already in context (the agent's own report). Product Discernment
+(`code-reviewer`) is heavier and often makes more sense once you've
+actually decided you want to look closely at something, so it stays
+on-demand via `/4ds:discern`.
 
 **Why do `coder` and `writer` get an isolated worktree but not `researcher`
 or `analyst`?**

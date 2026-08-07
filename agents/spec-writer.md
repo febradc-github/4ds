@@ -45,7 +45,7 @@ told to change) in EDIT and CELL-UPDATE modes.
 
 ## Open Questions
 
-## Discernment & Diligence Checklist
+## Product Discernment & Diligence Checklist
 
 ### Spec conformance & AI self-report accuracy
 ### Assumptions to verify

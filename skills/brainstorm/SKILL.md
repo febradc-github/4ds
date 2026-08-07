@@ -109,6 +109,6 @@ Remind the user, plainly:
   immediately classifies what kind of task it is and acts on it (coding,
   research, writing, or analysis, whichever fits). Until they delegate,
   it's simply undecided — not defaulted to either of you.
-- The Discernment & Diligence checklist review, and marking anything
+- The Product Discernment & Diligence checklist review, and marking anything
   "Done," is their call — Claude will help them check things (e.g. via
   `/4ds:discern`) but will never make that judgment for them.

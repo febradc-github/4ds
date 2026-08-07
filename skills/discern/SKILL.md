@@ -1,6 +1,6 @@
 ---
 name: discern
-description: Run a 4ds spec's Discernment & Diligence checklist against a code change — a task's diff, a branch (e.g. from a Coding-type /4ds:delegate worktree run), specific files, or the current uncommitted diff. Works on code you wrote yourself too, not just Claude's output. Explicit-invocation only.
+description: Product Discernment — run a 4ds spec's Product Discernment & Diligence checklist against a code change — a task's diff, a branch (e.g. from a Coding-type /4ds:delegate worktree run), specific files, or the current uncommitted diff. Works on code you wrote yourself too, not just Claude's output. Distinct from Process Discernment (process-reviewer, runs automatically after coder/writer) and Performance Discernment (delegate's check-in). Explicit-invocation only.
 argument-hint: <spec-name> [target]
 disable-model-invocation: true
 ---

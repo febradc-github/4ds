@@ -1,6 +1,6 @@
 ---
 name: delegate
-description: Explicitly assign or reassign who owns a task from a 4ds spec — Claude or Human — and, if assigned to Claude, actually act on it right away by classifying what kind of task it is and dispatching to the right specialist (implementation, research, writing, analysis, or handling it directly). If assigned to Human, stays engaged to answer outstanding questions rather than just recording the decision. This is the actual Delegation act in the 4Ds sense, and it can happen anytime, independent of when the spec was written. Always operates at the level of a single, well-scoped task — never a whole undecomposed feature if that can be avoided. Explicit-invocation only.
+description: Explicitly assign or reassign who owns a task from a 4ds spec — Claude or Human — and, if assigned to Claude, actually act on it right away by classifying what kind of task it is and dispatching to the right specialist (implementation, research, writing, analysis, or handling it directly). If assigned to Human, stays engaged to answer outstanding questions rather than just recording the decision. Runs Process Discernment automatically after any file-producing agent (coder/writer) finishes, and closes every run with a Performance Discernment check-in. This is the actual Delegation act in the 4Ds sense, and it can happen anytime, independent of when the spec was written. Always operates at the level of a single, well-scoped task — never a whole undecomposed feature if that can be avoided. Explicit-invocation only.
 argument-hint: <spec-name> [task]
 disable-model-invocation: true
 ---
@@ -13,6 +13,14 @@ Delegating to Claude isn't just a record-keeping step — it's the point
 where the work actually gets done. Delegating to Human isn't just
 record-keeping either — you stay engaged to make sure they're actually set
 up to succeed before you step back.
+
+This plugin treats Discernment as three distinct things, per the AI
+Fluency framework: **Product** (is the output good — `code-reviewer`, via
+`4ds:discern`, on-demand), **Process** (did the agent get there soundly —
+`process-reviewer`, automatic, below), and **Performance** (was the
+interaction itself effective — a direct check-in with you, below). This
+skill is responsible for Process and Performance; Product stays a
+separate, on-demand command.
 
 ## Step 1 — Resolve the spec
 
@@ -118,7 +126,8 @@ started?"* Then actually have that conversation:
   itself (not just clarify it), don't edit it here — point them to
   `/4ds:refine <spec-name>` afterward.
 
-Only once they confirm they're set is this flow actually done.
+Once they confirm they're set, continue to Step 14 (Performance
+Discernment check-in) to close out — don't stop here.
 
 ## Step 7 — Understand the task before classifying it
 
@@ -176,28 +185,32 @@ docs/migration.md"), in which case use that real path instead.
   its process exactly (it assumes the spec, task, and Owner are already
   resolved, which they are by this point). It covers resolving any
   remaining ambiguity, invoking the `coder` agent in an isolated worktree,
-  updating the spec's Status from its report, and reporting to the user.
-  Skip Steps 11-12 below — Step 10's referenced process handles the
-  equivalent update-and-report itself.
+  running Process Discernment (`process-reviewer`) automatically,
+  updating the spec's Status, and reporting to the user. Once that
+  process is done, skip straight to Step 14 — do not repeat Steps 11-13.
 
 - **Research**: use the Agent tool to invoke the `4ds:researcher` agent
   with the task description, relevant spec context, and the output path
   from above as its TARGET_PATH. The researcher agent has no Write access
   to arbitrary paths beyond what it's given — trust its own file-writing
   if it reports writing to that path; otherwise take the findings it
-  returns and write them there yourself.
+  returns and write them there yourself. `researcher` doesn't create or
+  modify anything in the actual codebase, so it does not get a Process
+  Discernment pass — continue to Step 12.
 
 - **Writing**: use the Agent tool to invoke the `4ds:writer` agent with
   the task description, relevant spec context/decisions to ground it in,
   and the target path from above. It runs in its own isolated worktree
-  (like `coder`) since it writes directly to real files, so mention the
-  branch/worktree path in your report to the user the same way the coding
-  process does.
+  (like `coder`) since it writes directly to real files. Because it
+  produces/modifies real files just like `coder` does, continue to Step
+  11 for Process Discernment before updating the spec.
 
 - **Analysis**: use the Agent tool to invoke the `4ds:analyst` agent with
   the question to investigate, relevant spec context, and the output path
   from above as its intended TARGET_PATH. It has no Write tool — take the
-  report it returns and write it to that path yourself.
+  report it returns and write it to that path yourself. Like `researcher`,
+  it doesn't modify the codebase, so skip Process Discernment — continue
+  to Step 12.
 
 - **Other**: handle it directly, in this conversation, using whatever
   approach and tools are actually appropriate for the task — there's no
@@ -206,8 +219,28 @@ docs/migration.md"), in which case use that real path instead.
   ground claims in something real, don't fabricate, don't overstate what
   you accomplished. Write your output to the target path from above if
   the task produces a deliverable, or just report inline if it doesn't.
+  Continue to Step 12 — Process Discernment is specific to the dedicated
+  file-producing agents, not to work you did yourself here.
 
-## Step 11 — Update the spec from the outcome (Research / Writing / Analysis / Other only)
+## Step 11 — Invoke process-reviewer (Writing-type only)
+
+Process Discernment runs automatically here too, the same as it does
+inside the coding process — this is not optional and not something to ask
+the user about. Use the Agent tool to invoke the `4ds:process-reviewer`
+subagent with:
+
+```
+Specialist report: <the writer agent's full report>
+Spec: specs/<spec-name>.md
+Task: <the exact task text/row>
+Branch/worktree: <the branch name and worktree path the writer agent returned>
+```
+
+Save its returned report to `outputs/<spec-name>-task-<#>-process-review.md`
+(or `outputs/<spec-name>-process-review.md` for a single-task spec) using
+the Write tool.
+
+## Step 12 — Update the spec from the outcome (Research / Writing / Analysis / Other)
 
 Determine an outcome the same way the coding process does:
 - Completed with no blockers → new Status: `Completed — pending review`
@@ -215,16 +248,45 @@ Determine an outcome the same way the coding process does:
 
 Use the Agent tool to invoke `4ds:spec-writer` with `MODE: cell-update` to
 set that task's Status to the value above, and append one Revision History
-row summarizing the outcome and the output path.
+row summarizing the outcome, the output path, and — for Writing — the
+process-review output path too.
 
 Never set Status to `Done` — that's the user's call, made via `4ds:refine`
 once they've reviewed the output.
 
-## Step 12 — Report to the user (Research / Writing / Analysis / Other only)
+## Step 13 — Report to the user (Research / Writing / Analysis / Other)
 
 Relay the agent's (or your own, for Other) report in full, give the exact
-output path, and remind the user that reviewing it and deciding it's
-actually satisfactory is theirs to do — Discernment and Diligence stay
-with them regardless of task type. Note that `4ds:discern`'s checklist is
-code-diff-focused, so for non-Coding output, review is manual (reading the
-file) rather than running `4ds:discern` against it.
+output path, and — for Writing — the process-reviewer's report/path as
+well. Remind the user that reviewing it and deciding it's actually
+satisfactory is theirs to do — Discernment and Diligence stay with them
+regardless of task type. Note that `4ds:discern`'s checklist (Product
+Discernment) is code-diff-focused, so for non-Coding output, that
+particular check is manual (reading the file) rather than running
+`4ds:discern` against it.
+
+Continue to Step 14.
+
+## Step 14 — Performance Discernment check-in (always, every path)
+
+Regardless of what happened above — Human-owned, or any Claude-owned Type
+— close every `/4ds:delegate` run with this. This is about how *this
+interaction* went, not the deliverable. Present it as a markdown table and
+actually ask the user to reflect on it; don't fill it in yourself or treat
+it as rhetorical:
+
+```markdown
+| Dimension | What to consider | Your take |
+|---|---|---|
+| Clarity | Was my explanation of what I was doing/finding easy to follow? | |
+| Question-asking | Did I ask clarifying questions at the right moments — not too many, not too few? | |
+| Responsiveness | Did I correctly incorporate any corrections or redirection you gave me? | |
+| Transparency | Did I flag uncertainty/limitations honestly, or overstate confidence anywhere? | |
+| Efficiency | Did I get to the point without unnecessary verbosity? | |
+| Collaboration style | Did this feel like a genuine collaboration — offering options, pushing back when useful — rather than just compliant? | |
+```
+
+Say plainly that this is optional and low-stakes — a quick gut-check, not
+a form to fill out — and that there's no need to answer every row. Don't
+persist their answers anywhere or act on them further unless they ask you
+to; this is their own reflection, not a record this plugin keeps.
